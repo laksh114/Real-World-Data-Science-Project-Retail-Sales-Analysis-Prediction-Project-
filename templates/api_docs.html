@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}API Documentation – InsightAI{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Header -->
+    <div class="mb-4">
+        <h1 class="text-white fw-bold mb-1"><i class="fas fa-book text-info me-2"></i> REST API & JWT Documentation</h1>
+        <p class="text-secondary">Integrate InsightAI machine learning models and data pipelines directly into external applications.</p>
+    </div>
+
+    <!-- API Reference Grid -->
+    <div class="row g-4">
+        <div class="col-md-4">
+            <div class="glass-card sticky-top" style="top: 100px;">
+                <h5 class="text-white fw-bold mb-3">API Modules</h5>
+                <div class="list-group list-group-flush bg-transparent">
+                    <a href="#authentication" class="list-group-item bg-transparent text-white-50 border-secondary py-2.5 px-0"><i class="fas fa-lock me-2 text-warning"></i> 1. Authentication</a>
+                    <a href="#datasets" class="list-group-item bg-transparent text-white-50 border-secondary py-2.5 px-0"><i class="fas fa-database me-2 text-success"></i> 2. Upload & Dataset Meta</a>
+                    <a href="#automl" class="list-group-item bg-transparent text-white-50 border-secondary py-2.5 px-0"><i class="fas fa-robot me-2 text-info"></i> 3. AutoML Pipelines</a>
+                    <a href="#predictions" class="list-group-item bg-transparent text-white-50 border-secondary py-2.5 px-0"><i class="fas fa-calculator me-2 text-danger"></i> 4. Predictions Engine</a>
+                </div>
+                
+                <hr class="border-secondary my-3">
+                <div class="p-2.5 bg-dark rounded border border-secondary text-white-50 small">
+                    <i class="fas fa-info-circle me-1 text-info"></i> Bearer tokens generated via JWT should be included in the request <code>Authorization</code> header.
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <!-- 1. Authentication -->
+            <div class="glass-card mb-4" id="authentication">
+                <h4 class="text-white fw-bold border-bottom border-secondary pb-2 mb-3">
+                    <span class="badge bg-warning text-dark me-2">JWT</span> 1. Token Authentication
+                </h4>
+                <p class="text-secondary">Generate secure, stateless JSON Web Tokens for API requests. Valid for 24 hours.</p>
+                
+                <div class="mb-3">
+                    <span class="badge bg-success me-2">POST</span> <code>/api/auth/token</code>
+                </div>
+                
+                <h6 class="text-white-50">Request Body (JSON)</h6>
+                <pre class="bg-black text-info p-3 rounded font-monospace small">
+{
+  "username": "demo",
+  "password": "demo1234"
+}</pre>
+                
+                <h6 class="text-white-50">Response Payload (200 OK)</h6>
+                <pre class="bg-black text-success p-3 rounded font-monospace small">
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}</pre>
+            </div>
+
+            <!-- 2. Datasets -->
+            <div class="glass-card mb-4" id="datasets">
+                <h4 class="text-white fw-bold border-bottom border-secondary pb-2 mb-3">
+                    <span class="badge bg-success me-2">API</span> 2. Dataset Management
+                </h4>
+                <p class="text-secondary">Upload a new dataset or fetch columns metadata for modeling.</p>
+                
+                <div class="mb-4">
+                    <div class="mb-2">
+                        <span class="badge bg-success me-2">POST</span> <code>/upload/submit</code>
+                    </div>
+                    <p class="text-secondary small">Uploads a CSV or Excel file. Content-Type: multipart/form-data.</p>
+                </div>
+                
+                <div class="mb-3">
+                    <div class="mb-2">
+                        <span class="badge bg-info me-2">GET</span> <code>/dashboard/dataset/&lt;id&gt;</code>
+                    </div>
+                    <p class="text-secondary small">Fetches columns schema, rows, and datatypes.</p>
+                </div>
+            </div>
+
+            <!-- 3. AutoML -->
+            <div class="glass-card mb-4" id="automl">
+                <h4 class="text-white fw-bold border-bottom border-secondary pb-2 mb-3">
+                    <span class="badge bg-info me-2">AutoML</span> 3. Training & Leaderboard
+                </h4>
+                <p class="text-secondary">Triggers AutoML searches across classification/regression algorithms.</p>
+                
+                <div class="mb-3">
+                    <span class="badge bg-success me-2">POST</span> <code>/automl/train</code>
+                </div>
+                
+                <h6 class="text-white-50">Request Body (JSON)</h6>
+                <pre class="bg-black text-info p-3 rounded font-monospace small">
+{
+  "dataset_id": 1,
+  "target_column": "Survived",
+  "task_type": "classification",
+  "features": ["Pclass", "Age", "Fare", "Sex"],
+  "search_strategy": "quick",
+  "algorithms": ["logistic_regression", "random_forest", "xgboost"],
+  "cv_folds": 5
+}</pre>
+            </div>
+
+            <!-- 4. Predictions -->
+            <div class="glass-card mb-4" id="predictions">
+                <h4 class="text-white fw-bold border-bottom border-secondary pb-2 mb-3">
+                    <span class="badge bg-danger me-2">ML</span> 4. Predictions Cockpit
+                </h4>
+                <p class="text-secondary">Run real-time single evaluations or upload files for batch inference.</p>
+                
+                <div class="mb-4">
+                    <div class="mb-2">
+                        <span class="badge bg-success me-2">POST</span> <code>/model/&lt;id&gt;/predict</code>
+                    </div>
+                    <p class="text-secondary small">Evaluate a single row. The request body keys must match the trained model's feature list.</p>
+                    
+                    <h6 class="text-white-50">Request Body (JSON)</h6>
+                    <pre class="bg-black text-info p-3 rounded font-monospace small">
+{
+  "Pclass": 3,
+  "Age": 22.0,
+  "Fare": 7.25,
+  "Sex": "male"
+}</pre>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

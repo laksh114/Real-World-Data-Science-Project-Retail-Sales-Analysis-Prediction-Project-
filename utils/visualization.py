@@ -251,3 +251,243 @@ def generate_static_plot(df, plot_type, params):
         plt.close()
         buf.seek(0)
         return buf.getvalue()
+
+def get_feature_importance_plot(feature_importance, theme='dark'):
+    """Generates an interactive Plotly bar chart for feature importances."""
+    if not feature_importance:
+        return ""
+    # Sort and take top 15
+    top_fi = feature_importance[:15]
+    df_fi = pd.DataFrame(top_fi)
+    # Reverse order for horizontal plot top-down flow
+    df_fi = df_fi.iloc[::-1]
+    
+    fig = px.bar(
+        df_fi, x='importance', y='feature',
+        orientation='h',
+        title="Feature Importance (Top 15 Features)",
+        template="plotly_dark" if theme == 'dark' else "plotly_white",
+        color='importance',
+        color_continuous_scale="Viridis"
+    )
+    fig.update_layout(
+        font=dict(family="Inter, sans-serif"),
+        xaxis_title="Importance Score",
+        yaxis_title="Features",
+        coloraxis_showscale=False,
+        margin=dict(l=150, r=20, t=50, b=50)
+    )
+    return df_plotly_to_json(fig)
+
+def get_confusion_matrix_plot(cm, classes, theme='dark'):
+    """Generates an interactive heatmap for the confusion matrix."""
+    if not cm:
+        return ""
+    
+    fig = px.imshow(
+        cm, x=classes, y=classes,
+        text_auto=True,
+        color_continuous_scale="Blues",
+        title="Confusion Matrix Heatmap",
+        template="plotly_dark" if theme == 'dark' else "plotly_white"
+    )
+    fig.update_layout(
+        font=dict(family="Inter, sans-serif"),
+        xaxis_title="Predicted Label",
+        yaxis_title="True Label"
+    )
+    return df_plotly_to_json(fig)
+
+def get_roc_curve_plot(fpr, tpr, roc_auc, theme='dark'):
+    """Generates an interactive ROC curve plot."""
+    if not fpr or not tpr:
+        return ""
+        
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=fpr, y=tpr, 
+        mode='lines', 
+        name=f'ROC Curve (AUC = {roc_auc:.3f})', 
+        line=dict(color='#06B6D4', width=3)
+    ))
+    fig.add_trace(go.Scatter(
+        x=[0, 1], y=[0, 1], 
+        mode='lines', 
+        name='Random Guess', 
+        line=dict(color='#EF4444', dash='dash')
+    ))
+    fig.update_layout(
+        title="Receiver Operating Characteristic (ROC) Curve",
+        xaxis_title="False Positive Rate",
+        yaxis_title="True Positive Rate",
+        template="plotly_dark" if theme == 'dark' else "plotly_white",
+        font=dict(family="Inter, sans-serif"),
+        legend=dict(x=0.55, y=0.15, bgcolor='rgba(0,0,0,0)')
+    )
+    return df_plotly_to_json(fig)
+
+def get_precision_recall_plot(recall, precision, theme='dark'):
+    """Generates an interactive Precision-Recall curve plot."""
+    if not recall or not precision:
+        return ""
+        
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=recall, y=precision, 
+        mode='lines', 
+        name='Precision-Recall Curve', 
+        line=dict(color='#10B981', width=3)
+    ))
+    fig.update_layout(
+        title="Precision-Recall Curve",
+        xaxis_title="Recall",
+        yaxis_title="Precision",
+        template="plotly_dark" if theme == 'dark' else "plotly_white",
+        font=dict(family="Inter, sans-serif")
+    )
+    return df_plotly_to_json(fig)
+
+def get_residual_plot(predictions, residuals, theme='dark'):
+    """Generates an interactive residual plot for regression models."""
+    if not predictions or not residuals:
+        return ""
+        
+    fig = px.scatter(
+        x=predictions, y=residuals,
+        title="Residuals vs. Predicted Values",
+        template="plotly_dark" if theme == 'dark' else "plotly_white",
+        labels={'x': 'Predicted (Fitted) Values', 'y': 'Residual (Actual - Predicted)'},
+        color_discrete_sequence=['#F59E0B']
+    )
+    fig.add_hline(y=0, line_dash="dash", line_color="#EF4444")
+    fig.update_layout(
+        font=dict(family="Inter, sans-serif")
+    )
+    return df_plotly_to_json(fig)
+
+def get_prediction_vs_actual_plot(actuals, predictions, theme='dark'):
+    """Generates an interactive Prediction vs. Actual scatter plot."""
+    if not actuals or not predictions:
+        return ""
+        
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=actuals, y=predictions, 
+        mode='markers', 
+        name='Observations', 
+        marker=dict(color='#8B5CF6', size=8)
+    ))
+    
+    # Perfect fit line: y = x
+    min_val = float(min(min(actuals), min(predictions)))
+    max_val = float(max(max(actuals), max(predictions)))
+    fig.add_trace(go.Scatter(
+        x=[min_val, max_val], y=[min_val, max_val], 
+        mode='lines', 
+        name='Perfect Fit', 
+        line=dict(color='#EF4444', dash='dash')
+    ))
+    
+    fig.update_layout(
+        title="Predictions vs. Actual Values",
+        xaxis_title="Actual Values",
+        yaxis_title="Predicted Values",
+        template="plotly_dark" if theme == 'dark' else "plotly_white",
+        font=dict(family="Inter, sans-serif"),
+        legend=dict(x=0.05, y=0.95, bgcolor='rgba(0,0,0,0)')
+    )
+    return df_plotly_to_json(fig)
+
+def get_model_comparison_plot(comparison_results, metric_name, theme='dark'):
+    """Generates a model comparison bar chart."""
+    if not comparison_results:
+        return ""
+        
+    df_comp = pd.DataFrame(comparison_results)
+    df_comp = df_comp.sort_values(by='score')
+    
+    fig = px.bar(
+        df_comp, x='score', y='name',
+        orientation='h',
+        title=f"Algorithms Comparison ({metric_name})",
+        template="plotly_dark" if theme == 'dark' else "plotly_white",
+        color='score',
+        color_continuous_scale="Cividis"
+    )
+    fig.update_layout(
+        font=dict(family="Inter, sans-serif"),
+        xaxis_title=metric_name,
+        yaxis_title="Model Algorithm",
+        coloraxis_showscale=False,
+        margin=dict(l=150, r=20, t=50, b=50)
+    )
+    return df_plotly_to_json(fig)
+
+def get_elbow_plot(k_values, inertias, theme='dark'):
+    """Generates K-Means elbow plot line chart."""
+    if not k_values:
+        return ""
+    df_elbow = pd.DataFrame({'K': k_values, 'Inertia': inertias})
+    fig = px.line(
+        df_elbow, x='K', y='Inertia',
+        title="Elbow Method for Optimal K",
+        markers=True,
+        template="plotly_dark" if theme == 'dark' else "plotly_white"
+    )
+    fig.update_layout(
+        font=dict(family="Inter, sans-serif"),
+        xaxis=dict(tickmode='linear', tick0=1, dtick=1),
+        margin=dict(l=50, r=20, t=50, b=50)
+    )
+    return df_plotly_to_json(fig)
+
+def get_cluster_scatter_plot(df, x_col, y_col, theme='dark'):
+    """Generates 2D scatter plot colored by clusters."""
+    if 'Cluster' not in df.columns:
+        return ""
+    df_plot = df.copy()
+    df_plot['Cluster'] = df_plot['Cluster'].astype(str)
+    fig = px.scatter(
+        df_plot, x=x_col, y=y_col, color='Cluster',
+        title=f"Clusters Scatter Plot ({x_col} vs {y_col})",
+        template="plotly_dark" if theme == 'dark' else "plotly_white",
+        color_discrete_sequence=px.colors.qualitative.Prism
+    )
+    fig.update_layout(
+        font=dict(family="Inter, sans-serif"),
+        margin=dict(l=50, r=20, t=50, b=50)
+    )
+    return df_plotly_to_json(fig)
+
+def get_pca_cluster_plot(df, features, theme='dark'):
+    """Generates 2D PCA projection of clusters."""
+    if 'Cluster' not in df.columns or not features:
+        return ""
+    
+    num_features = [f for f in features if f in df.columns and pd.api.types.is_numeric_dtype(df[f])]
+    if len(num_features) < 2:
+        return ""
+        
+    from sklearn.decomposition import PCA
+    from sklearn.preprocessing import StandardScaler
+    
+    X = df[num_features].fillna(df[num_features].median())
+    X_scaled = StandardScaler().fit_transform(X)
+    
+    pca = PCA(n_components=2)
+    X_pca = pca.fit_transform(X_scaled)
+    
+    df_pca = pd.DataFrame(X_pca, columns=['PCA Component 1', 'PCA Component 2'])
+    df_pca['Cluster'] = df['Cluster'].values.astype(str)
+    
+    fig = px.scatter(
+        df_pca, x='PCA Component 1', y='PCA Component 2', color='Cluster',
+        title="PCA 2D Projection of Clusters",
+        template="plotly_dark" if theme == 'dark' else "plotly_white",
+        color_discrete_sequence=px.colors.qualitative.T10
+    )
+    fig.update_layout(
+        font=dict(family="Inter, sans-serif"),
+        margin=dict(l=50, r=20, t=50, b=50)
+    )
+    return df_plotly_to_json(fig)

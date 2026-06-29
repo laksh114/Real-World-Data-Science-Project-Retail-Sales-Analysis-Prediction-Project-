@@ -26,3 +26,8 @@ exports/*
 # IDEs
 .vscode/
 .idea/
+
+# ML Models
+models/*.pkl
+*.pkl
+

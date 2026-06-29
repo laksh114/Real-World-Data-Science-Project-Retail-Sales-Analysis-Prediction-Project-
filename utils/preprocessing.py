@@ -153,3 +153,102 @@ def handle_column_outliers(df, column, strategy='clip'):
         df_clean = df_clean[(df_clean[column] >= lower_bound) & (df_clean[column] <= upper_bound)]
         
     return df_clean
+
+def auto_clean_dataset(df, encode_categorical=False, normalize_numeric=False):
+    """
+    Performs automatic data cleaning:
+    1. Removes duplicates
+    2. Imputes missing values (median for numeric, mode for categorical)
+    3. Treats outliers by clipping them using IQR
+    4. Converts date/time strings to datetime objects
+    5. Optionally encodes categorical variables
+    6. Optionally normalizes and standardizes numeric data
+    Returns the cleaned DataFrame and a dictionary summary of changes.
+    """
+    df_clean = df.copy()
+    summary = {
+        'duplicates_removed': 0,
+        'missing_imputed': {},
+        'outliers_clipped': {},
+        'date_conversions': [],
+        'categorical_encoded': [],
+        'numeric_normalized': []
+    }
+    
+    # 1. Remove duplicates
+    initial_rows = len(df_clean)
+    df_clean = df_clean.drop_duplicates()
+    summary['duplicates_removed'] = initial_rows - len(df_clean)
+    
+    # 2 & 4. Missing values and date conversions
+    for col in df_clean.columns:
+        # Try converting date/time if column is object/string
+        if df_clean[col].dtype == 'object' or isinstance(df_clean[col].dtype, pd.CategoricalDtype):
+            # Check if it contains date patterns
+            sample = df_clean[col].dropna().head(5).astype(str)
+            is_date = False
+            if not sample.empty:
+                try:
+                    pd.to_datetime(sample, errors='raise')
+                    is_date = True
+                except (ValueError, TypeError):
+                    pass
+            if is_date:
+                df_clean[col] = pd.to_datetime(df_clean[col], errors='coerce')
+                summary['date_conversions'].append(col)
+        
+        # Missing values imputation
+        null_count = int(df_clean[col].isna().sum())
+        if null_count > 0:
+            if pd.api.types.is_numeric_dtype(df_clean[col]):
+                median_val = df_clean[col].median()
+                if pd.isna(median_val):
+                    median_val = 0
+                df_clean[col] = df_clean[col].fillna(median_val)
+                summary['missing_imputed'][col] = f"Imputed {null_count} nulls with median ({median_val})"
+            else:
+                mode_vals = df_clean[col].mode()
+                if not mode_vals.empty:
+                    mode_val = mode_vals[0]
+                    df_clean[col] = df_clean[col].fillna(mode_val)
+                    summary['missing_imputed'][col] = f"Imputed {null_count} nulls with mode ({mode_val})"
+                else:
+                    df_clean[col] = df_clean[col].fillna("Missing")
+                    summary['missing_imputed'][col] = f"Imputed {null_count} nulls with 'Missing'"
+                    
+        # 3. Outlier treatment
+        if pd.api.types.is_numeric_dtype(df_clean[col]) and not pd.api.types.is_bool_dtype(df_clean[col]):
+            # Skip if unique values are very low (e.g. binary/categorical encoded)
+            if df_clean[col].nunique() > 10:
+                q1 = df_clean[col].quantile(0.25)
+                q3 = df_clean[col].quantile(0.75)
+                iqr = q3 - q1
+                lower = q1 - 1.5 * iqr
+                upper = q3 + 1.5 * iqr
+                
+                # Check for outliers
+                outliers_mask = (df_clean[col] < lower) | (df_clean[col] > upper)
+                outliers_count = int(outliers_mask.sum())
+                if outliers_count > 0:
+                    df_clean[col] = np.clip(df_clean[col], lower, upper)
+                    summary['outliers_clipped'][col] = f"Clipped {outliers_count} outliers to range [{lower:.2f}, {upper:.2f}]"
+                    
+    # 5. Optional encoding
+    if encode_categorical:
+        for col in df_clean.columns:
+            if df_clean[col].dtype == 'object' or isinstance(df_clean[col].dtype, pd.CategoricalDtype):
+                # Apply simple label encoding (factorize)
+                df_clean[col] = pd.factorize(df_clean[col])[0]
+                summary['categorical_encoded'].append(col)
+                
+    # 6. Optional normalization
+    if normalize_numeric:
+        for col in df_clean.columns:
+            if pd.api.types.is_numeric_dtype(df_clean[col]) and not pd.api.types.is_bool_dtype(df_clean[col]):
+                mean = df_clean[col].mean()
+                std = df_clean[col].std()
+                if std > 0:
+                    df_clean[col] = (df_clean[col] - mean) / std
+                    summary['numeric_normalized'].append(col)
+                    
+    return df_clean, summary

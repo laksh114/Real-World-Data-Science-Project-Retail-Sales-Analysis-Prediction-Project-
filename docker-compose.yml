@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./uploads:/app/uploads
+      - ./reports:/app/reports
+      - ./exports:/app/exports
+      - ./models:/app/models
+      - ./insightx.db:/app/insightx.db
+    environment:
+      - FLASK_ENV=development
+      - SECRET_KEY=insightai_secret_key_998877
+    restart: always

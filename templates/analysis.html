@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 
-{% block title %}Data Audit & Cleaning – {{ dataset.original_name }} – InsightX{% endblock %}
+{% block title %}Data Audit & Cleaning – {{ dataset.original_name }} – InsightAI{% endblock %}
 
 {% block content %}
 <div class="dashboard-wrapper">
     <!-- Sidebar Navigation -->
     <div class="dashboard-sidebar">
         <div class="sidebar-brand">
-            <i class="fas fa-chart-bar me-2"></i>
-            <span>InsightX Workspace</span>
+            <i class="fas fa-brain me-2"></i>
+            <span>InsightAI Workspace</span>
         </div>
         <ul class="sidebar-menu">
             <li class="sidebar-item">
@@ -24,9 +24,27 @@
                 </a>
             </li>
             <li class="sidebar-item">
+                <a href="{{ url_for('feature_engineering_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-tools"></i>
+                    <span>Feature Engineering</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
                 <a href="{{ url_for('charts_page', dataset_id=dataset.id) }}" class="sidebar-link">
                     <i class="fas fa-chart-pie"></i>
                     <span>Visualizations</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('automl_config_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-robot"></i>
+                    <span>AutoML Training</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('clustering_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-project-diagram"></i>
+                    <span>Clustering</span>
                 </a>
             </li>
             <li class="sidebar-item">
@@ -149,11 +167,20 @@
                             </form>
                         </div>
 
-                        <!-- Duplicate Rows Trigger -->
+                        <!-- Duplicate Rows & Auto Clean Triggers -->
                         <div class="col-12 mt-2">
-                            <button type="button" class="btn btn-danger w-100 py-2" id="btn-remove-duplicates">
-                                <i class="fas fa-copy me-1"></i> Remove All Duplicate Rows ({{ dataset.duplicated_rows_count or 0 }} rows)
-                            </button>
+                            <div class="row g-2">
+                                <div class="col-md-6">
+                                    <button type="button" class="btn btn-danger w-100 py-2" id="btn-remove-duplicates">
+                                        <i class="fas fa-copy me-1"></i> Remove Duplicates ({{ dataset.duplicated_rows_count or 0 }})
+                                    </button>
+                                </div>
+                                <div class="col-md-6">
+                                    <button type="button" class="btn btn-premium w-100 py-2" id="btn-auto-clean">
+                                        <i class="fas fa-magic me-1"></i> Auto-Clean Dataset
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>

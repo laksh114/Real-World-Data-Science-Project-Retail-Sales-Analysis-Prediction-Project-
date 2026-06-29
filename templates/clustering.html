@@ -1,0 +1,369 @@
+{% extends "base.html" %}
+
+{% block title %}Unsupervised Clustering – {{ dataset.original_name }} – InsightAI{% endblock %}
+
+{% block content %}
+<div class="dashboard-wrapper">
+    <!-- Sidebar Navigation -->
+    <div class="dashboard-sidebar">
+        <div class="sidebar-brand">
+            <i class="fas fa-brain me-2"></i>
+            <span>InsightAI Workspace</span>
+        </div>
+        <ul class="sidebar-menu">
+            <li class="sidebar-item">
+                <a href="{{ url_for('dashboard_detail', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-grid-2"></i>
+                    <span>Overview Cockpit</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('cleaning_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-broom"></i>
+                    <span>Data Cleaning</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('feature_engineering_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-tools"></i>
+                    <span>Feature Engineering</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('charts_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-chart-pie"></i>
+                    <span>Visualizations</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('automl_config_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-robot"></i>
+                    <span>AutoML Training</span>
+                </a>
+            </li>
+            <li class="sidebar-item active">
+                <a href="{{ url_for('clustering_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-project-diagram"></i>
+                    <span>Clustering</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('reports_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-file-invoice"></i>
+                    <span>Insights & Reports</span>
+                </a>
+            </li>
+        </ul>
+        <div class="sidebar-footer">
+            <a href="{{ url_for('upload_page') }}" class="btn btn-sm btn-premium w-100"><i class="fas fa-exchange-alt me-1"></i> Switch Dataset</a>
+        </div>
+    </div>
+
+    <!-- Main Dashboard Content Panel -->
+    <div class="dashboard-content">
+        <!-- Title Header -->
+        <div class="mb-4">
+            <h1 class="text-white fw-bold mb-1"><i class="fas fa-project-diagram text-success me-2"></i> Unsupervised Clustering</h1>
+            <p class="text-secondary">Group data records, analyze cluster counts, compute K-Means elbow curves, and explore DBSCAN anomalies.</p>
+        </div>
+
+        <div class="row g-4" id="clustering-setup-row">
+            <!-- Left Side: Config Panel -->
+            <div class="col-md-5">
+                <div class="glass-card mb-4">
+                    <h5 class="text-white fw-bold mb-3"><i class="fas fa-cogs text-info me-2"></i> Model Settings</h5>
+                    <form id="clustering-form">
+                        <input type="hidden" name="dataset_id" value="{{ dataset.id }}">
+                        
+                        <!-- 1. Features Checklist -->
+                        <div class="mb-3">
+                            <label class="text-secondary small mb-2 d-block">Numerical Features for Clustering</label>
+                            <div class="bg-dark p-3 rounded border border-secondary" style="max-height: 200px; overflow-y: auto;">
+                                {% for col in columns_info %}
+                                    {% if col.type == 'numeric' %}
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input feature-chk" type="checkbox" name="features" value="{{ col.name }}" id="clust-chk-{{ col.name }}" checked>
+                                        <label class="form-check-label text-white small" for="clust-chk-{{ col.name }}">
+                                            {{ col.name }}
+                                        </label>
+                                    </div>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <!-- 2. Algorithm Selector -->
+                        <div class="mb-3">
+                            <label class="text-secondary small mb-1">Clustering Algorithm</label>
+                            <select class="form-select glass-input text-white w-100" id="cluster-alg" name="algorithm" required style="background-color: var(--bg-primary);">
+                                <option value="kmeans">K-Means (Partition-based)</option>
+                                <option value="dbscan">DBSCAN (Density-based)</option>
+                            </select>
+                        </div>
+
+                        <!-- 3. Dynamic Parameters -->
+                        <div class="mb-3" id="kmeans-params">
+                            <label class="text-secondary small mb-1">Number of Clusters (K)</label>
+                            <input type="number" class="form-control glass-input text-white" name="n_clusters" value="3" min="2" max="15">
+                        </div>
+
+                        <div class="row g-2 mb-3 d-none" id="dbscan-params">
+                            <div class="col-6">
+                                <label class="text-secondary small mb-1">Epsilon (eps)</label>
+                                <input type="number" class="form-control glass-input text-white" name="eps" value="0.5" step="0.05" min="0.01">
+                            </div>
+                            <div class="col-6">
+                                <label class="text-secondary small mb-1">Min Samples</label>
+                                <input type="number" class="form-control glass-input text-white" name="min_samples" value="5" min="1">
+                            </div>
+                        </div>
+
+                        <button type="button" class="btn btn-premium w-100 py-2.5 mt-2" id="start-clustering-btn">
+                            <i class="fas fa-play me-1"></i> Run Clustering Model
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Right Side: Elbow Plot View -->
+            <div class="col-md-7">
+                <div class="glass-card mb-4 h-100">
+                    <h5 class="text-white fw-bold mb-3"><i class="fas fa-chart-line text-info me-2"></i> Elbow Curve Diagnostic</h5>
+                    <div id="elbow-plot-container" style="height: 380px;">
+                        <!-- Elbow curve Plotly will render here -->
+                        <div class="text-secondary text-center py-5"><i class="fas fa-info-circle me-1"></i> Running K-Means will plot the elbow curve automatically to find optimal cluster counts.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Progress Console (hidden initially) -->
+        <div class="glass-card mb-4 d-none" id="clustering-progress-card">
+            <h5 class="text-white fw-bold mb-3"><i class="fas fa-terminal text-warning me-2"></i> Run Pipeline Execution Logs</h5>
+            <div class="progress mb-3 bg-dark" style="height: 6px;">
+                <div class="progress-bar bg-warning" id="clustering-progress-bar" role="progressbar" style="width: 0%;"></div>
+            </div>
+            <div class="bg-black text-success p-3 rounded font-monospace overflow-auto" id="clustering-console-logs" style="max-height: 250px; font-size: 0.85rem; border: 1px solid var(--border-color);">
+                <!-- Logs output here -->
+            </div>
+        </div>
+
+        <!-- Results Dashboard Panel (hidden initially) -->
+        <div class="row g-4 d-none" id="clustering-results-card">
+            <!-- KPI Summary Cards -->
+            <div class="col-12">
+                <div class="glass-card p-3">
+                    <div class="row g-3 text-center align-items-center">
+                        <div class="col-md-3 border-end border-secondary">
+                            <span class="text-muted small d-block">CHOSEN ALGORITHM</span>
+                            <strong class="text-white fs-5" id="res-alg-name">K-Means</strong>
+                        </div>
+                        <div class="col-md-3 border-end border-secondary">
+                            <span class="text-muted small d-block">GENERATED CLUSTERS</span>
+                            <strong class="text-success fs-5" id="res-clusters-count">3</strong>
+                        </div>
+                        <div class="col-md-3 border-end border-secondary">
+                            <span class="text-muted small d-block" id="metric-label">INERTIA SCORE</span>
+                            <strong class="text-info fs-5" id="res-metric-val">120.45</strong>
+                        </div>
+                        <div class="col-md-3">
+                            <button class="btn btn-sm btn-premium" id="btn-reconfigure">
+                                <i class="fas fa-undo me-1"></i> Reconfigure
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visualization Plots -->
+            <div class="col-md-6">
+                <div class="glass-card h-100">
+                    <h5 class="text-white fw-bold mb-3"><i class="fas fa-project-diagram text-info me-2"></i> Cluster Projection Projection</h5>
+                    <div id="cluster-plot-container" style="height: 380px;"></div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="glass-card h-100">
+                    <h5 class="text-white fw-bold mb-3"><i class="fas fa-chart-bar text-info me-2"></i> Clusters Size Distribution</h5>
+                    <div class="table-responsive">
+                        <table class="table table-dark table-hover border-secondary" style="font-size: 0.85rem;">
+                            <thead>
+                                <tr class="text-info">
+                                    <th>Cluster Label</th>
+                                    <th>Records Count</th>
+                                    <th>Percentage</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cluster-sizes-body">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const algSelector = document.getElementById('cluster-alg');
+        const kmeansParams = document.getElementById('kmeans-params');
+        const dbscanParams = document.getElementById('dbscan-params');
+        const startBtn = document.getElementById('start-clustering-btn');
+        const reconfigBtn = document.getElementById('btn-reconfigure');
+        const form = document.getElementById('clustering-form');
+
+        // Toggle params fields
+        algSelector.addEventListener('change', (e) => {
+            if (e.target.value === 'kmeans') {
+                kmeansParams.classList.remove('d-none');
+                dbscanParams.classList.add('d-none');
+            } else {
+                kmeansParams.classList.add('d-none');
+                dbscanParams.classList.remove('d-none');
+            }
+        });
+
+        // Run clustering setup
+        startBtn.addEventListener('click', () => {
+            const chks = document.querySelectorAll('.feature-chk:checked');
+            const selectedFeatures = Array.from(chks).map(c => c.value);
+            
+            if (selectedFeatures.length === 0) {
+                alert("Please select at least one numerical feature column for clustering.");
+                return;
+            }
+
+            // Hide setup, show progress console
+            document.getElementById('clustering-setup-row').classList.add('d-none');
+            const progressCard = document.getElementById('clustering-progress-card');
+            progressCard.classList.remove('d-none');
+
+            const consoleLogs = document.getElementById('clustering-console-logs');
+            const progressBar = document.getElementById('clustering-progress-bar');
+            
+            let progress = 10;
+            progressBar.style.width = progress + '%';
+            
+            const addLog = (text, type = 'info') => {
+                const line = document.createElement('div');
+                line.className = type === 'info' ? 'text-white-50' : (type === 'success' ? 'text-success' : 'text-warning');
+                line.innerHTML = `[${new Date().toLocaleTimeString()}] ${text}`;
+                consoleLogs.appendChild(line);
+                consoleLogs.scrollTop = consoleLogs.scrollHeight;
+            };
+
+            addLog("Initializing unsupervised clustering engine...", "info");
+            addLog(`Selected features count: ${selectedFeatures.length}`, "info");
+
+            let logInterval = setInterval(() => {
+                if (progress < 85) {
+                    progress += Math.floor(Math.random() * 10) + 5;
+                    progressBar.style.width = progress + '%';
+                    
+                    if (progress > 30 && progress < 50) {
+                        addLog("Applying simple imputer (median) to clean numeric gaps...", "info");
+                    } else if (progress >= 50 && progress < 70) {
+                        addLog("Standard scaling numerical feature values...", "info");
+                    } else if (progress >= 70) {
+                        addLog("Fitting cluster centroid projections...", "info");
+                    }
+                }
+            }, 800);
+
+            // Fetch request
+            const payload = {
+                dataset_id: form.dataset_id.value,
+                features: selectedFeatures,
+                algorithm: form.algorithm.value,
+                n_clusters: form.n_clusters.value,
+                eps: form.eps.value,
+                min_samples: form.min_samples.value
+            };
+
+            fetch('/clustering/train', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+            .then(res => res.json())
+            .then(result => {
+                clearInterval(logInterval);
+                if (result.success) {
+                    progressBar.style.width = '100%';
+                    addLog("Clustering model fitted successfully!", "success");
+                    
+                    setTimeout(() => {
+                        progressCard.classList.add('d-none');
+                        const resultsCard = document.getElementById('clustering-results-card');
+                        resultsCard.classList.remove('d-none');
+
+                        // Set KPI values
+                        document.getElementById('res-alg-name').innerText = result.summary.algorithm;
+                        document.getElementById('res-clusters-count').innerText = result.summary.n_clusters;
+                        
+                        if (result.summary.algorithm === 'K-Means') {
+                            document.getElementById('metric-label').innerText = 'INERTIA SCORE';
+                            document.getElementById('res-metric-val').innerText = result.summary.inertia.toFixed(2);
+                        } else {
+                            document.getElementById('metric-label').innerText = 'NOISE POINTS';
+                            document.getElementById('res-metric-val').innerText = result.summary.noise_points;
+                        }
+
+                        // Plot 2D projection scatter
+                        const fig = JSON.parse(result.plot_json);
+                        Plotly.newPlot('cluster-plot-container', fig.data, fig.layout, { responsive: true });
+
+                        // Render cluster sizes table
+                        const sizesBody = document.getElementById('cluster-sizes-body');
+                        sizesBody.innerHTML = '';
+                        
+                        const totalRecords = Object.values(result.summary.cluster_counts).reduce((a, b) => a + b, 0);
+                        for (const [cluster, count] of Object.entries(result.summary.cluster_counts)) {
+                            const pct = ((count / totalRecords) * 100).toFixed(1);
+                            const tr = document.createElement('tr');
+                            tr.innerHTML = `
+                                <td class="fw-bold text-white"><span class="badge bg-secondary me-2">C${cluster}</span> Cluster ${cluster}</td>
+                                <td>${count} rows</td>
+                                <td>${pct}%</td>
+                            `;
+                            sizesBody.appendChild(tr);
+                        }
+                    }, 800);
+                } else {
+                    alert("Clustering error: " + result.error);
+                    window.location.reload();
+                }
+            })
+            .catch(err => {
+                clearInterval(logInterval);
+                console.error(err);
+                alert("Server request failed: " + err.message);
+                window.location.reload();
+            });
+        });
+
+        reconfigBtn.addEventListener('click', () => {
+            document.getElementById('clustering-results-card').classList.add('d-none');
+            document.getElementById('clustering-setup-row').classList.remove('d-none');
+        });
+
+        // Generate initial elbow curve
+        const chks = document.querySelectorAll('.feature-chk:checked');
+        const selectedFeatures = Array.from(chks).map(c => c.value);
+        if (selectedFeatures.length > 0) {
+            fetch(`/clustering/elbow?dataset_id=${form.dataset_id.value}&features=${selectedFeatures.join(',')}`)
+            .then(res => res.json())
+            .then(result => {
+                if (result.success && result.plot_json) {
+                    const fig = JSON.parse(result.plot_json);
+                    Plotly.newPlot('elbow-plot-container', fig.data, fig.layout, { responsive: true });
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}

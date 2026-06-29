@@ -1,0 +1,424 @@
+{% extends "base.html" %}
+
+{% block title %}AutoML Training – {{ dataset.original_name }} – InsightAI{% endblock %}
+
+{% block content %}
+<div class="dashboard-wrapper">
+    <!-- Sidebar Navigation -->
+    <div class="dashboard-sidebar">
+        <div class="sidebar-brand">
+            <i class="fas fa-brain me-2"></i>
+            <span>InsightAI Workspace</span>
+        </div>
+        <ul class="sidebar-menu">
+            <li class="sidebar-item">
+                <a href="{{ url_for('dashboard_detail', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-tachometer-alt"></i>
+                    <span>Overview Cockpit</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('cleaning_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-broom"></i>
+                    <span>Data Cleaning</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('feature_engineering_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-tools"></i>
+                    <span>Feature Engineering</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('charts_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-chart-pie"></i>
+                    <span>Visualizations</span>
+                </a>
+            </li>
+            <li class="sidebar-item active">
+                <a href="{{ url_for('automl_config_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-robot"></i>
+                    <span>AutoML Training</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('clustering_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-project-diagram"></i>
+                    <span>Clustering</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('reports_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-file-invoice"></i>
+                    <span>Insights & Reports</span>
+                </a>
+            </li>
+        </ul>
+        <div class="sidebar-footer">
+            <a href="{{ url_for('dashboard_home') }}" class="btn btn-sm btn-glass-secondary w-100"><i class="fas fa-home me-1"></i> Switch Project</a>
+        </div>
+    </div>
+
+    <!-- Main Dashboard Content Panel -->
+    <div class="dashboard-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h1 class="text-white fw-bold mb-1">AutoML Training Workbench</h1>
+                <p class="text-secondary mb-0">Train, tune, and compare multiple models automatically on <strong>{{ dataset.original_name }}</strong></p>
+            </div>
+        </div>
+
+        <div class="row g-4" id="automl-setup-row">
+            <!-- Setup Form -->
+            <div class="col-lg-8">
+                <div class="glass-card">
+                    <form id="automl-form">
+                        <input type="hidden" name="dataset_id" value="{{ dataset.id }}">
+                        
+                        <h4 class="text-white fw-bold mb-4"><i class="fas fa-sliders-h text-info me-2"></i> Pipeline Configuration</h4>
+                        
+                        <!-- Step 1: Target Variable -->
+                        <div class="mb-4">
+                            <label class="form-label text-white fw-semibold">1. Select Target Column (Column to Predict)</label>
+                            <select class="form-select glass-input text-white" id="target_column" name="target_column" style="background-color: #0b0f19;">
+                                {% for col in columns_info %}
+                                    <option value="{{ col.name }}" {% if col.name == suggested_target %}selected{% endif %}>
+                                        {{ col.name }} (type: {{ col.type }})
+                                    </option>
+                                {% endfor %}
+                            </select>
+                            <small class="text-muted">Suggested target detected: <strong class="text-info">{{ suggested_target }}</strong> (problem type: <strong class="text-info">{{ suggested_task }}</strong>)</small>
+                        </div>
+                        
+                        <!-- Step 2: Task Type Override -->
+                        <div class="mb-4">
+                            <label class="form-label text-white fw-semibold">2. Problem Task Type</label>
+                            <div class="d-flex gap-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="task_type" id="task_classification" value="classification" {% if suggested_task == 'classification' %}checked{% endif %}>
+                                    <label class="form-check-label text-white" for="task_classification">
+                                        Classification (Discrete classes, e.g., Survived/Not Survived)
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="task_type" id="task_regression" value="regression" {% if suggested_task == 'regression' %}checked{% endif %}>
+                                    <label class="form-check-label text-white" for="task_regression">
+                                        Regression (Continuous values, e.g., House Price)
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Step 3: Features Selection -->
+                        <div class="mb-4">
+                            <label class="form-label text-white fw-semibold d-flex justify-content-between">
+                                <span>3. Feature Selection (Predictor Variables)</span>
+                                <span class="small" style="cursor: pointer; text-decoration: underline;" id="toggle-all-features">Deselect All</span>
+                            </label>
+                            <div class="features-checklist p-3 rounded" style="background: rgba(0,0,0,0.25); max-height: 200px; overflow-y: auto; border: 1px solid var(--border-color);">
+                                {% for col in columns_info %}
+                                    <div class="form-check mb-2 feature-checkbox-item" data-colname="{{ col.name }}">
+                                        <input class="form-check-input feature-chk" type="checkbox" name="features" value="{{ col.name }}" id="feat_{{ col.name }}" 
+                                            {% if col.name != suggested_target and col.name not in ['PassengerId', 'id', 'Id', 'StudentID', 'CustomerID', 'Name', 'Ticket', 'Cabin'] %}checked{% endif %}>
+                                        <label class="form-check-label text-white-50" for="feat_{{ col.name }}">
+                                            {{ col.name }} <span class="badge bg-secondary-subtle text-secondary small font-monospace">{{ col.type }}</span>
+                                        </label>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <!-- Step 4: Search and Hyperparameter Tuning -->
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label text-white fw-semibold">4. Search Optimization Strategy</label>
+                                <select class="form-select glass-input text-white" name="search_strategy" style="background-color: #0b0f19;">
+                                    <option value="quick" selected>Quick Train (Standard parameters)</option>
+                                    <option value="random">Random Search CV (Tuning)</option>
+                                    <option value="grid">Grid Search CV (Exhaustive)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-white fw-semibold">5. Cross-Validation (K-Folds)</label>
+                                <input type="number" class="form-control glass-input text-white" name="cv_folds" value="5" min="3" max="10">
+                            </div>
+                        </div>
+
+                        <!-- Step 5: Algorithms Selection -->
+                        <div class="mb-4">
+                            <label class="form-label text-white fw-semibold">6. Include Algorithms for Comparison</label>
+                            <div class="row g-2" id="algorithms-checkboxes-container">
+                                <!-- Classification Algorithms (default visible) -->
+                                <div class="col-md-6 alg-optionclassification">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="logistic_regression" id="alg_lr" checked>
+                                        <label class="form-check-label text-white-50" for="alg_lr">Logistic Regression</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 alg-optionclassification">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="decision_tree" id="alg_dt" checked>
+                                        <label class="form-check-label text-white-50" for="alg_dt">Decision Tree</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 alg-optionclassification">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="random_forest" id="alg_rf" checked>
+                                        <label class="form-check-label text-white-50" for="alg_rf">Random Forest</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 alg-optionclassification">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="gradient_boosting" id="alg_gb" checked>
+                                        <label class="form-check-label text-white-50" for="alg_gb">Gradient Boosting</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 alg-optionclassification">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="svm" id="alg_svm" checked>
+                                        <label class="form-check-label text-white-50" for="alg_svm">SVM (Support Vector Machine)</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 alg-optionclassification">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="knn" id="alg_knn" checked>
+                                        <label class="form-check-label text-white-50" for="alg_knn">KNN</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 alg-optionclassification">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="naive_bayes" id="alg_nb" checked>
+                                        <label class="form-check-label text-white-50" for="alg_nb">Naive Bayes</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 alg-optionclassification">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="adaboost" id="alg_ada" checked>
+                                        <label class="form-check-label text-white-50" for="alg_ada">AdaBoost</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 alg-optionclassification">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="mlp" id="alg_mlp" checked>
+                                        <label class="form-check-label text-white-50" for="alg_mlp">Neural Network (MLP)</label>
+                                    </div>
+                                </div>
+                                
+                                <!-- Regression Algorithms (hidden by default if classification suggested) -->
+                                <div class="col-md-6 alg-optionregression">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="linear_regression" id="alg_lin_reg" checked>
+                                        <label class="form-check-label text-white-50" for="alg_lin_reg">Linear Regression</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 alg-optionregression">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="decision_tree" id="alg_reg_dt" checked>
+                                        <label class="form-check-label text-white-50" for="alg_reg_dt">Decision Tree Regressor</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 alg-optionregression">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="random_forest" id="alg_reg_rf" checked>
+                                        <label class="form-check-label text-white-50" for="alg_reg_rf">Random Forest Regressor</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 alg-optionregression">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="gradient_boosting" id="alg_reg_gb" checked>
+                                        <label class="form-check-label text-white-50" for="alg_reg_gb">Gradient Boosting Regressor</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 alg-optionregression">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="svm" id="alg_reg_svm" checked>
+                                        <label class="form-check-label text-white-50" for="alg_reg_svm">SVR (Support Vector Regressor)</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 alg-optionregression">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="knn" id="alg_reg_knn" checked>
+                                        <label class="form-check-label text-white-50" for="alg_reg_knn">KNN Regressor</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 alg-optionregression">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="adaboost" id="alg_reg_ada" checked>
+                                        <label class="form-check-label text-white-50" for="alg_reg_ada">AdaBoost Regressor</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 alg-optionregression">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="mlp" id="alg_reg_mlp" checked>
+                                        <label class="form-check-label text-white-50" for="alg_reg_mlp">Neural Network (MLP) Regressor</label>
+                                    </div>
+                                </div>
+
+                                <!-- Boosters -->
+                                <div class="col-md-6">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="xgboost" id="alg_xgb" checked>
+                                        <label class="form-check-label text-white-50" for="alg_xgb">XGBoost <small class="text-info">(auto-fallback)</small></label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="lightgbm" id="alg_lgb" checked>
+                                        <label class="form-check-label text-white-50" for="alg_lgb">LightGBM <small class="text-info">(auto-fallback)</small></label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="algorithms" value="catboost" id="alg_cb" checked>
+                                        <label class="form-check-label text-white-50" for="alg_cb">CatBoost <small class="text-info">(auto-fallback)</small></label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-2">
+                            <button type="button" class="btn btn-premium btn-lg w-100 py-3" id="start-automl-btn">
+                                <i class="fas fa-cog fa-spin me-2 d-none" id="btn-spin-icon"></i>
+                                <i class="fas fa-play me-2" id="btn-play-icon"></i> Start AutoML Search
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Side helper -->
+            <div class="col-lg-4">
+                <div class="glass-card mb-4">
+                    <h5 class="text-white fw-bold mb-3"><i class="fas fa-question-circle text-info me-2"></i> How AutoML Works</h5>
+                    <ul class="text-muted small ps-3 mb-0">
+                        <li class="mb-2"><strong>Data Prep:</strong> InsightAI splits your dataset (80% train, 20% validation) and auto-imputes missing values, encodes categories, and normalizes numeric values.</li>
+                        <li class="mb-2"><strong>Model Fitting:</strong> The engine fits all checked classifiers/regressors simultaneously and captures accuracy, recall, precision, and F1, or R² and MSE.</li>
+                        <li class="mb-2"><strong>Tuning:</strong> Runs GridSearchCV or RandomizedSearchCV to optimize parameters of the best-performing algorithm.</li>
+                        <li><strong>Artifact Output:</strong> Saves the fully fitted preprocessor and model as a reusable python pipeline and redirects you to predictions.</li>
+                    </ul>
+                </div>
+                
+                <div class="glass-card">
+                    <h5 class="text-white fw-bold mb-3"><i class="fas fa-heartbeat text-danger me-2"></i> Data Health Audit</h5>
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="fs-2 fw-bold text-white me-3">{{ dataset.row_count }}</div>
+                        <div class="text-secondary small">Total rows available for model training</div>
+                    </div>
+                    {% set invalid_features = [] %}
+                    {% for col in columns_info %}
+                        {% if col.null_percentage > 50.0 %}
+                            {% set _ = invalid_features.append(col.name) %}
+                        {% endif %}
+                    {% endfor %}
+                    {% if invalid_features %}
+                        <div class="alert alert-warning py-2 mb-0 small text-white">
+                            <i class="fas fa-exclamation-triangle me-2"></i> Columns with >50% nulls (like <strong>{{ invalid_features[0] }}</strong>) are ignored by default.
+                        </div>
+                    {% else %}
+                        <div class="alert alert-success py-2 mb-0 small text-white">
+                            <i class="fas fa-check-circle me-2"></i> Dataset features look healthy! Less than 50% missingness across columns.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Training Progress Overlay & Console (Initially Hidden) -->
+        <div class="glass-card py-5 my-4 d-none" id="automl-progress-card">
+            <div class="text-center mb-4">
+                <i class="fas fa-brain text-info fa-pulse fs-1 mb-3"></i>
+                <h3 class="text-white fw-bold" id="progress-header">InsightAI automl is executing...</h3>
+                <p class="text-secondary" id="progress-subtext">Training and optimizing ML algorithms. Please do not close this window.</p>
+            </div>
+            
+            <div class="container" style="max-width: 600px;">
+                <!-- Custom Progress Bar -->
+                <div class="progress mb-4" style="height: 12px; background: rgba(255,255,255,0.05); border-radius: 6px;">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated bg-info" id="automl-progress-bar" role="progressbar" style="width: 10%" aria-valuenow="10" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+                
+                <!-- Terminal console log -->
+                <div class="p-3 font-monospace rounded text-start text-white-50" style="background: #040810; height: 180px; overflow-y: auto; font-size: 0.85rem; border: 1px solid var(--border-color);" id="automl-console-logs">
+                    <div class="text-success">[INFO] Initializing AutoML Pipeline Engine...</div>
+                    <div class="text-white-50">[INFO] Loading CSV dataset into Pandas...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Comparison Table & Best Selection (Initially Hidden) -->
+        <div class="glass-card my-4 d-none" id="automl-results-card">
+            <h4 class="text-white fw-bold mb-4" id="best-model-crown"><i class="fas fa-trophy text-warning me-2"></i> Best Performing Model: <span class="text-info" id="best-model-name-display">Random Forest</span></h4>
+            
+            <div class="row g-4 mb-4">
+                <!-- Comparison chart -->
+                <div class="col-lg-7">
+                    <div class="p-3 rounded" style="background: rgba(0,0,0,0.15); height: 350px;" id="comparison-plot-container"></div>
+                </div>
+                
+                <!-- Best model specs -->
+                <div class="col-lg-5">
+                    <div class="p-4 rounded h-100" style="background: rgba(99, 102, 241, 0.05); border: 1px solid rgba(99, 102, 241, 0.2);">
+                        <h5 class="text-white fw-bold mb-3"><i class="fas fa-check-circle text-success me-2"></i> Tuning Results Summary</h5>
+                        <div class="mb-3">
+                            <span class="text-muted small d-block">Optimized Parameters</span>
+                            <code class="text-white-50 font-monospace d-block p-2 rounded" style="background: #040810; font-size: 0.85rem;" id="best-model-params">{"n_estimators": 100, "max_depth": 10}</code>
+                        </div>
+                        <div class="mb-4">
+                            <span class="text-muted small d-block">Evaluation Metrics</span>
+                            <div class="row g-2 mt-1" id="best-model-metrics-grid">
+                                <!-- Populated dynamically -->
+                            </div>
+                        </div>
+                        <a href="#" class="btn btn-premium w-100 py-2.5" id="view-best-model-btn"><i class="fas fa-external-link-alt me-2"></i> Go to Prediction Cockpit</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Full comparison list -->
+            <h5 class="text-white fw-bold mb-3"><i class="fas fa-list-ol text-info me-2"></i> Algorithms Leaderboard</h5>
+            <div class="table-responsive-custom">
+                <table class="table-custom">
+                    <thead>
+                        <tr id="leaderboard-headers">
+                            <th>Model</th>
+                            <th>F1-Score</th>
+                            <th>Accuracy</th>
+                            <th>Precision</th>
+                            <th>Recall</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-body">
+                        <!-- Populated dynamically -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<style>
+    .glass-input {
+        background-color: rgba(15, 23, 42, 0.6);
+        border: 1px solid var(--border-color);
+        color: white;
+    }
+    .glass-input:focus {
+        background-color: rgba(15, 23, 42, 0.8);
+        border-color: var(--secondary);
+        color: white;
+        box-shadow: 0 0 8px var(--secondary-glow);
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/automl.js') }}"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        initAutoMLConfig();
+    });
+</script>
+{% endblock %}

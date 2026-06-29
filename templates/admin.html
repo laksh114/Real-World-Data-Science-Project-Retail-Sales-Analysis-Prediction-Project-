@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Panel – InsightAI{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Header -->
+    <div class="mb-4">
+        <h1 class="text-white fw-bold mb-1"><i class="fas fa-user-shield text-warning me-2"></i> Admin Control Center</h1>
+        <p class="text-secondary">System-wide monitoring, user role management, datasets audit, and activity logs cockpit.</p>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-3">
+            <div class="glass-card text-center py-4">
+                <h3 class="text-info fw-bold display-6 mb-1">{{ users|length }}</h3>
+                <p class="text-secondary mb-0">Total Registered Users</p>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="glass-card text-center py-4">
+                <h3 class="text-success fw-bold display-6 mb-1">{{ datasets_count }}</h3>
+                <p class="text-secondary mb-0">Uploaded Datasets</p>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="glass-card text-center py-4">
+                <h3 class="text-warning fw-bold display-6 mb-1">{{ models_count }}</h3>
+                <p class="text-secondary mb-0">Trained AutoML Models</p>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="glass-card text-center py-4">
+                <h3 class="text-danger fw-bold display-6 mb-1">{{ logs|length }}</h3>
+                <p class="text-secondary mb-0">Logged System Events</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Tabs -->
+    <div class="glass-card p-0 mb-4 overflow-hidden">
+        <div class="border-bottom border-secondary bg-dark px-4 py-2">
+            <ul class="nav nav-tabs border-0" id="adminTabs" role="tablist">
+                <li class="nav-item">
+                    <button class="nav-link active text-white border-0 bg-transparent py-3" id="users-tab" data-bs-toggle="tab" data-bs-target="#users-pane" type="button" role="tab"><i class="fas fa-users me-2 text-info"></i>User Accounts</button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link text-white border-0 bg-transparent py-3" id="datasets-tab" data-bs-toggle="tab" data-bs-target="#datasets-pane" type="button" role="tab"><i class="fas fa-database me-2 text-success"></i>Global Datasets</button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link text-white border-0 bg-transparent py-3" id="logs-tab" data-bs-toggle="tab" data-bs-target="#logs-pane" type="button" role="tab"><i class="fas fa-history me-2 text-warning"></i>System Activity Logs</button>
+                </li>
+            </ul>
+        </div>
+        
+        <div class="tab-content p-4">
+            <!-- 1. User Accounts Pane -->
+            <div class="tab-pane fade show active" id="users-pane" role="tabpanel">
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover align-middle border-secondary">
+                        <thead>
+                            <tr class="text-info">
+                                <th>User ID</th>
+                                <th>Username</th>
+                                <th>Email</th>
+                                <th>Registered Date</th>
+                                <th>Administrator?</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user in users %}
+                            <tr>
+                                <td><code>#{{ user.id }}</code></td>
+                                <td class="fw-bold text-white"><i class="fas fa-user-circle text-secondary me-2"></i>{{ user.username }}</td>
+                                <td>{{ user.email }}</td>
+                                <td>{{ user.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>
+                                    {% if user.is_admin %}
+                                        <span class="badge bg-warning text-dark"><i class="fas fa-shield-alt me-1"></i>Admin</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">User</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">
+                                    {% if user.id != current_user.id %}
+                                    <form action="{{ url_for('admin_toggle_role', user_id=user.id) }}" method="POST" class="d-inline me-2">
+                                        <button type="submit" class="btn btn-sm btn-glass-secondary">
+                                            <i class="fas fa-exchange-alt me-1"></i> Toggle Role
+                                        </button>
+                                    </form>
+                                    <form action="{{ url_for('admin_delete_user', user_id=user.id) }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this user? All their datasets and trained models will be deleted.');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </button>
+                                    </form>
+                                    {% else %}
+                                    <span class="text-muted small italic">Logged In Session</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 2. Global Datasets Pane -->
+            <div class="tab-pane fade" id="datasets-pane" role="tabpanel">
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover align-middle border-secondary">
+                        <thead>
+                            <tr class="text-success">
+                                <th>Dataset ID</th>
+                                <th>Dataset Name</th>
+                                <th>Owner</th>
+                                <th>Rows x Cols</th>
+                                <th>Uploaded At</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for dataset in datasets %}
+                            <tr>
+                                <td><code>#{{ dataset.id }}</code></td>
+                                <td class="fw-bold text-white"><i class="fas fa-file-csv text-success me-2"></i>{{ dataset.original_name }}</td>
+                                <td>{{ dataset.owner.username }}</td>
+                                <td>{{ dataset.row_count }} x {{ dataset.col_count }}</td>
+                                <td>{{ dataset.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td class="text-end">
+                                    <form action="{{ url_for('admin_delete_dataset', dataset_id=dataset.id) }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to force delete this dataset?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="fas fa-trash-alt me-1"></i> Delete
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                            {% if not datasets %}
+                            <tr>
+                                <td colspan="6" class="text-center py-4 text-secondary">No datasets uploaded to the server yet.</td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 3. System Logs Pane -->
+            <div class="tab-pane fade" id="logs-pane" role="tabpanel">
+                <div class="d-flex justify-content-between mb-3">
+                    <h5 class="text-white-50">System Logs Output Console</h5>
+                    <form action="{{ url_for('admin_clear_logs') }}" method="POST" class="d-inline">
+                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-eraser me-1"></i> Clear Logs</button>
+                    </form>
+                </div>
+                <div class="bg-black text-success p-3 rounded font-monospace overflow-auto" style="max-height: 400px; font-size: 0.85rem; border: 1px solid var(--border-color);">
+                    {% for log in logs|reverse %}
+                    <div class="mb-1">
+                        <span class="text-white-50">[{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}]</span> 
+                        <span class="text-info">User #{{ log.user_id }}</span>: 
+                        <strong>{{ log.action }}</strong> - {{ log.details }}
+                    </div>
+                    {% endfor %}
+                    {% if not logs %}
+                    <div class="text-muted">Console output empty. No activities recorded yet.</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

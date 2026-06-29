@@ -85,6 +85,18 @@ function setupCleaningActions() {
         });
     }
     
+    // Auto Clean Dataset
+    const autoCleanBtn = document.getElementById('btn-auto-clean');
+    if (autoCleanBtn) {
+        autoCleanBtn.addEventListener('click', () => {
+            if (confirm("Are you sure you want to automatically clean this dataset? This will remove duplicate rows, impute missing values, and clip outliers using IQR.")) {
+                runCleaningRequest('/clean/auto', {
+                    dataset_id: currentDatasetId
+                }, "Dataset automatically cleaned successfully!");
+            }
+        });
+    }
+    
     // 3. Outlier Clipping/Removal
     const outlierForm = document.getElementById('outlier-form');
     if (outlierForm) {

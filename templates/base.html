@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}InsightX – Exploratory Data Analysis Platform{% endblock %}</title>
+    <title>{% block title %}InsightAI – Intelligent Data Analysis & AutoML Platform{% endblock %}</title>
     
     <!-- Meta Descriptions for SEO -->
-    <meta name="description" content="InsightX is an automated Exploratory Data Analysis platform. Upload CSVs, profile data quality, run statistical summary tools, create custom charts, and export PDF/Excel reports instantly.">
+    <meta name="description" content="InsightAI is an automated data cleaning, exploratory analysis, and machine learning platform. Upload CSVs, profile quality, run statistics, generate Plotly charts, train AutoML models, make predictions, and export PDF/Excel reports.">
     
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -29,7 +29,7 @@
         <div class="container-fluid px-4">
             <a class="navbar-brand d-flex align-items-center" href="{{ url_for('index') }}" id="nav-brand-logo">
                 <i class="fas fa-brain text-info me-2 fs-4"></i>
-                <span class="fw-bold tracking-tight text-white h4 mb-0" style="font-family: 'Outfit', sans-serif;">InsightX</span>
+                <span class="fw-bold tracking-tight text-white h4 mb-0" style="font-family: 'Outfit', sans-serif;">InsightAI</span>
             </a>
             
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -53,6 +53,9 @@
                             <a class="nav-link px-3 text-info fw-bold" href="{{ url_for('dashboard_home') }}"><i class="fas fa-columns me-1"></i> Dashboard</a>
                         </li>
                         <li class="nav-item">
+                            <a class="nav-link px-3 text-info fw-bold" href="{{ url_for('models_list_page') }}"><i class="fas fa-brain me-1"></i> Models</a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link px-3" href="{{ url_for('upload_page') }}"><i class="fas fa-upload me-1"></i> Upload</a>
                         </li>
                         
@@ -62,6 +65,9 @@
                                 <span>{{ current_user.username }}</span>
                             </a>
                             <ul class="dropdown-menu dropdown-menu-end bg-dark border-secondary mt-2">
+                                {% if current_user.is_admin %}
+                                    <li><a class="dropdown-item text-white-50" href="{{ url_for('admin_page') }}"><i class="fas fa-user-shield me-2 text-warning"></i> Admin Panel</a></li>
+                                {% endif %}
                                 <li><a class="dropdown-item text-white-50" href="{{ url_for('profile_page') }}"><i class="fas fa-user-cog me-2"></i> Profile Settings</a></li>
                                 <li><hr class="dropdown-divider border-secondary"></li>
                                 <li><a class="dropdown-item text-danger" href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt me-2"></i> Logout</a></li>

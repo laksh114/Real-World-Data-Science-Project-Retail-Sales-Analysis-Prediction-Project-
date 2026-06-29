@@ -1,0 +1,431 @@
+{% extends "base.html" %}
+
+{% block title %}Model Details – {{ model.name }} – InsightAI{% endblock %}
+
+{% block content %}
+<div class="dashboard-wrapper">
+    <!-- Sidebar Navigation -->
+    <div class="dashboard-sidebar">
+        <div class="sidebar-brand">
+            <i class="fas fa-brain me-2"></i>
+            <span>InsightAI Workspace</span>
+        </div>
+        <ul class="sidebar-menu">
+            <li class="sidebar-item">
+                <a href="{{ url_for('dashboard_detail', dataset_id=model.dataset_id) }}" class="sidebar-link">
+                    <i class="fas fa-tachometer-alt"></i>
+                    <span>Overview Cockpit</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('cleaning_page', dataset_id=model.dataset_id) }}" class="sidebar-link">
+                    <i class="fas fa-broom"></i>
+                    <span>Data Cleaning</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('feature_engineering_page', dataset_id=model.dataset_id) }}" class="sidebar-link">
+                    <i class="fas fa-tools"></i>
+                    <span>Feature Engineering</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('charts_page', dataset_id=model.dataset_id) }}" class="sidebar-link">
+                    <i class="fas fa-chart-pie"></i>
+                    <span>Visualizations</span>
+                </a>
+            </li>
+            <li class="sidebar-item active">
+                <a href="{{ url_for('automl_config_page', dataset_id=model.dataset_id) }}" class="sidebar-link">
+                    <i class="fas fa-robot"></i>
+                    <span>AutoML Training</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('clustering_page', dataset_id=model.dataset_id) }}" class="sidebar-link">
+                    <i class="fas fa-project-diagram"></i>
+                    <span>Clustering</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('reports_page', dataset_id=model.dataset_id) }}" class="sidebar-link">
+                    <i class="fas fa-file-invoice"></i>
+                    <span>Insights & Reports</span>
+                </a>
+            </li>
+        </ul>
+        <div class="sidebar-footer">
+            <a href="{{ url_for('dashboard_home') }}" class="btn btn-sm btn-glass-secondary w-100"><i class="fas fa-home me-1"></i> Switch Project</a>
+        </div>
+    </div>
+
+    <!-- Main Dashboard Content Panel -->
+    <div class="dashboard-content">
+        <!-- Model Header -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h1 class="text-white fw-bold mb-1">{{ model.name }}</h1>
+                <p class="text-secondary mb-0">Algorithm: <strong class="text-info">{{ model.algorithm.title().replace('_', ' ') }}</strong> | Target Column: <code class="text-info">{{ model.target_column }}</code></p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('export_model_report', model_id=model.id, report_format='pdf') }}" class="btn btn-glass-secondary"><i class="fas fa-file-pdf text-danger me-1"></i> Export PDF</a>
+                <a href="{{ url_for('export_model_report', model_id=model.id, report_format='excel') }}" class="btn btn-glass-secondary"><i class="fas fa-file-excel text-success me-1"></i> Export Excel</a>
+            </div>
+        </div>
+
+        <!-- Tabbed Navigation -->
+        <ul class="nav nav-tabs glass-nav-tabs border-0 mb-4" id="modelTab" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview" type="button" role="tab" aria-controls="overview" aria-selected="true"><i class="fas fa-info-circle me-1"></i> Performance Overview</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="charts-tab" data-bs-toggle="tab" data-bs-target="#charts" type="button" role="tab" aria-controls="charts" aria-selected="false"><i class="fas fa-chart-area me-1"></i> Evaluation Charts</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="predict-tab" data-bs-toggle="tab" data-bs-target="#predict" type="button" role="tab" aria-controls="predict" aria-selected="false"><i class="fas fa-magic me-1"></i> Interactive Predictions</button>
+            </li>
+        </ul>
+
+        <!-- Tab Content -->
+        <div class="tab-content" id="modelTabContent">
+            <!-- TAB 1: OVERVIEW -->
+            <div class="tab-pane fade show active" id="overview" role="tabpanel" aria-labelledby="overview-tab">
+                <!-- Metrics Grid -->
+                <div class="metrics-grid mb-4">
+                    {% if model.task_type == 'classification' %}
+                        <div class="metric-card">
+                            <div class="metric-info">
+                                <h3>{{ (metrics.accuracy*100)|round(2) }}%</h3>
+                                <p>Accuracy</p>
+                            </div>
+                            <div class="metric-icon text-primary"><i class="fas fa-bullseye"></i></div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-info">
+                                <h3>{{ (metrics.f1*100)|round(2) }}%</h3>
+                                <p>Weighted F1-Score</p>
+                            </div>
+                            <div class="metric-icon text-success"><i class="fas fa-percentage"></i></div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-info">
+                                <h3>{{ (metrics.precision*100)|round(2) }}%</h3>
+                                <p>Precision</p>
+                            </div>
+                            <div class="metric-icon text-warning"><i class="fas fa-chevron-circle-up"></i></div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-info">
+                                <h3>{{ (metrics.recall*100)|round(2) }}%</h3>
+                                <p>Recall</p>
+                            </div>
+                            <div class="metric-icon text-info"><i class="fas fa-redo"></i></div>
+                        </div>
+                    {% else %}
+                        <div class="metric-card">
+                            <div class="metric-info">
+                                <h3>{{ metrics.r2|round(4) }}</h3>
+                                <p>R² (Coefficient of Det.)</p>
+                            </div>
+                            <div class="metric-icon text-success"><i class="fas fa-chart-line"></i></div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-info">
+                                <h3>{{ metrics.mae|round(4) }}</h3>
+                                <p>MAE (Mean Absolute Error)</p>
+                            </div>
+                            <div class="metric-icon text-warning"><i class="fas fa-minus-circle"></i></div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-info">
+                                <h3>{{ metrics.rmse|round(4) }}</h3>
+                                <p>RMSE (Root Mean Sq. Error)</p>
+                            </div>
+                            <div class="metric-icon text-danger"><i class="fas fa-exclamation-circle"></i></div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-info">
+                                <h3>{{ (metrics.mape*100)|round(2) }}%</h3>
+                                <p>MAPE (Mean Abs. Pct. Error)</p>
+                            </div>
+                            <div class="metric-icon text-info"><i class="fas fa-percent"></i></div>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="row g-4">
+                    <!-- Features Used -->
+                    <div class="col-lg-6">
+                        <div class="glass-card h-100">
+                            <h5 class="text-white fw-bold mb-3"><i class="fas fa-list text-info me-2"></i> Features Selection ({{ features|length }})</h5>
+                            <div class="d-flex flex-wrap gap-2">
+                                {% for feat in features %}
+                                    <span class="badge bg-dark border border-secondary text-white-50 font-monospace py-2 px-3">{{ feat }}</span>
+                                {% endfor %}
+                            </div>
+                            <hr class="border-secondary my-4">
+                            <h5 class="text-white fw-bold mb-3"><i class="fas fa-cog text-warning me-2"></i> Hyperparameters Settings</h5>
+                            {% if model.get_hyperparameters() %}
+                                <div class="table-responsive-custom">
+                                    <table class="table-custom">
+                                        <thead>
+                                            <tr>
+                                                <th>Parameter</th>
+                                                <th>Value</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for param, val in model.get_hyperparameters().items() %}
+                                                <tr>
+                                                    <td class="font-monospace text-white">{{ param }}</td>
+                                                    <td class="font-monospace text-white-50">{{ val }}</td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% else %}
+                                <p class="text-muted small">No optimized hyperparameters found. Pipeline was trained using default parameters.</p>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Dataset metadata link -->
+                    <div class="col-lg-6">
+                        <div class="glass-card h-100">
+                            <h5 class="text-white fw-bold mb-3"><i class="fas fa-file-csv text-info me-2"></i> Dataset Specification</h5>
+                            <div class="mb-3">
+                                <span class="text-muted small d-block">Source Dataset</span>
+                                <a href="{{ url_for('dashboard_detail', dataset_id=model.dataset_id) }}" class="text-white fw-semibold">{{ dataset.original_name }}</a>
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-6">
+                                    <span class="text-muted small d-block">Row Count</span>
+                                    <span class="text-white fw-semibold">{{ dataset.row_count }} rows</span>
+                                </div>
+                                <div class="col-6">
+                                    <span class="text-muted small d-block">Col Count</span>
+                                    <span class="text-white fw-semibold">{{ dataset.col_count }} columns</span>
+                                </div>
+                                <div class="col-6">
+                                    <span class="text-muted small d-block">Memory Usage</span>
+                                    <span class="text-white fw-semibold">{{ dataset.file_size|filesizeformat }}</span>
+                                </div>
+                                <div class="col-6">
+                                    <span class="text-muted small d-block">Task Classification</span>
+                                    <span class="badge {% if model.task_type == 'classification' %}bg-primary{% else %}bg-info{% endif %}">{{ model.task_type.title() }}</span>
+                                </div>
+                            </div>
+                            <div class="mt-4">
+                                <a href="{{ url_for('dashboard_detail', dataset_id=model.dataset_id) }}" class="btn btn-sm btn-premium"><i class="fas fa-chart-line me-1"></i> Open Exploratory Cockpit</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: EVALUATION CHARTS -->
+            <div class="tab-pane fade" id="charts" role="tabpanel" aria-labelledby="charts-tab">
+                <div class="row g-4">
+                    <!-- Feature Importance (Common to both) -->
+                    <div class="col-md-6">
+                        <div class="glass-card">
+                            <h5 class="text-white fw-bold mb-3"><i class="fas fa-chart-bar text-info me-2"></i> Feature Importance</h5>
+                            <div class="chart-container-wrapper" id="feat-importance-chart" style="height: 380px;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Task Specific Charts -->
+                    {% if model.task_type == 'classification' %}
+                        <!-- Confusion Matrix -->
+                        <div class="col-md-6">
+                            <div class="glass-card">
+                                <h5 class="text-white fw-bold mb-3"><i class="fas fa-th text-success me-2"></i> Confusion Matrix</h5>
+                                <div class="chart-container-wrapper" id="confusion-matrix-chart" style="height: 380px;"></div>
+                            </div>
+                        </div>
+                        
+                        <!-- ROC Curve -->
+                        <div class="col-md-6">
+                            <div class="glass-card">
+                                <h5 class="text-white fw-bold mb-3"><i class="fas fa-chart-line text-warning me-2"></i> ROC Curve</h5>
+                                <div class="chart-container-wrapper" id="roc-curve-chart" style="height: 380px;"></div>
+                            </div>
+                        </div>
+                        
+                        <!-- PR Curve -->
+                        <div class="col-md-6">
+                            <div class="glass-card">
+                                <h5 class="text-white fw-bold mb-3"><i class="fas fa-chart-line text-info me-2"></i> Precision-Recall Curve</h5>
+                                <div class="chart-container-wrapper" id="pr-curve-chart" style="height: 380px;"></div>
+                            </div>
+                        </div>
+                    {% else %}
+                        <!-- Residuals Plot -->
+                        <div class="col-md-6">
+                            <div class="glass-card">
+                                <h5 class="text-white fw-bold mb-3"><i class="fas fa-chart-scatter text-warning me-2"></i> Residuals Plot</h5>
+                                <div class="chart-container-wrapper" id="residual-chart" style="height: 380px;"></div>
+                            </div>
+                        </div>
+                        
+                        <!-- Predictions vs Actuals -->
+                        <div class="col-md-6">
+                            <div class="glass-card">
+                                <h5 class="text-white fw-bold mb-3"><i class="fas fa-chart-line text-success me-2"></i> Predictions vs. Actuals</h5>
+                                <div class="chart-container-wrapper" id="pred-vs-actual-chart" style="height: 380px;"></div>
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- TAB 3: INTERACTIVE PREDICTIONS -->
+            <div class="tab-pane fade" id="predict" role="tabpanel" aria-labelledby="predict-tab">
+                <div class="row g-4">
+                    <!-- Left: Single prediction form -->
+                    <div class="col-lg-7">
+                        <div class="glass-card">
+                            <h4 class="text-white fw-bold mb-4"><i class="fas fa-keyboard text-info me-2"></i> Enter Feature Values Manually</h4>
+                            
+                            <form id="single-predict-form">
+                                <input type="hidden" name="model_id" value="{{ model.id }}">
+                                <div class="row g-3">
+                                    {% for feat in features %}
+                                        {% set matched_col = None %}
+                                        {% for col in columns_info %}
+                                            {% if col.name == feat %}
+                                                {% set matched_col = col %}
+                                            {% endif %}
+                                        {% endfor %}
+                                        
+                                        <div class="col-md-6">
+                                            <label class="form-label text-white-50 small mb-1">{{ feat }}</label>
+                                            {% if matched_col and matched_col.type == 'numeric' %}
+                                                <input type="number" step="any" class="form-control glass-input text-white" name="{{ feat }}" placeholder="Numerical value..." required>
+                                            {% elif matched_col and matched_col.type == 'boolean' %}
+                                                <select class="form-select glass-input text-white" name="{{ feat }}" style="background-color: #0b0f19;" required>
+                                                    <option value="1">True / Yes</option>
+                                                    <option value="0">False / No</option>
+                                                </select>
+                                            {% else %}
+                                                <input type="text" class="form-control glass-input text-white" name="{{ feat }}" placeholder="Categorical value..." required>
+                                            {% endif %}
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                                
+                                <div class="mt-4 pt-2">
+                                    <button type="submit" class="btn btn-premium w-100 py-3"><i class="fas fa-magic me-2"></i> Generate Prediction</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Right: Bulk prediction & prediction result -->
+                    <div class="col-lg-5">
+                        <!-- Single prediction result widget (hidden initially) -->
+                        <div class="glass-card border border-success d-none mb-4" id="predict-result-card" style="background: rgba(16, 185, 129, 0.05);">
+                            <h5 class="text-white fw-bold mb-3"><i class="fas fa-check-circle text-success me-2"></i> Prediction Output</h5>
+                            <div class="p-4 rounded text-center mb-3" style="background: rgba(0,0,0,0.25);">
+                                <span class="text-muted small d-block mb-1">PREDICTED VALUE</span>
+                                <h2 class="display-5 text-white fw-bold mb-0" id="predict-result-val">NaN</h2>
+                                <span class="text-success small fw-semibold mt-1 d-block" id="predict-result-prob">Confidence: 94.5%</span>
+                            </div>
+                        </div>
+
+                        <!-- Bulk predictions file upload card -->
+                        <div class="glass-card">
+                            <h5 class="text-white fw-bold mb-3"><i class="fas fa-file-csv text-warning me-2"></i> Batch Predictions Upload</h5>
+                            <p class="text-muted small">Upload a CSV or Excel dataset containing the exact features listed on the left. The engine will run predictions on all rows and export the results.</p>
+                            
+                            <form id="batch-predict-form" enctype="multipart/form-data">
+                                <input type="hidden" name="model_id" value="{{ model.id }}">
+                                <div class="mb-3">
+                                    <input class="form-control glass-input" type="file" name="file" accept=".csv, .xlsx, .xls" required>
+                                </div>
+                                <button type="submit" class="btn btn-glass-secondary w-100 py-2" id="batch-predict-btn">
+                                    <i class="fas fa-cog fa-spin d-none me-2" id="batch-spin-icon"></i>
+                                    <i class="fas fa-cloud-upload-alt me-2" id="batch-upload-icon"></i> Run Batch Prediction
+                                </button>
+                            </form>
+
+                            <!-- Batch prediction result download (hidden initially) -->
+                            <div class="mt-4 pt-3 border-top border-secondary d-none" id="batch-result-container">
+                                <div class="alert alert-success py-2.5 small text-white d-flex align-items-center mb-3">
+                                    <i class="fas fa-check-circle me-2"></i> Batch prediction completed successfully!
+                                </div>
+                                <a href="#" class="btn btn-premium w-100 py-2.5" id="batch-download-link"><i class="fas fa-file-download me-2"></i> Download Predicted Dataset</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<style>
+    .glass-input {
+        background-color: rgba(15, 23, 42, 0.6);
+        border: 1px solid var(--border-color);
+        color: white;
+    }
+    .glass-input:focus {
+        background-color: rgba(15, 23, 42, 0.8);
+        border-color: var(--secondary);
+        color: white;
+        box-shadow: 0 0 8px var(--secondary-glow);
+    }
+    .glass-nav-tabs .nav-link {
+        color: var(--text-secondary);
+        border: 1px solid transparent;
+        border-radius: 8px;
+        margin-right: 5px;
+        padding: 10px 16px;
+    }
+    .glass-nav-tabs .nav-link:hover {
+        background-color: rgba(255,255,255,0.05);
+        color: white;
+    }
+    .glass-nav-tabs .nav-link.active {
+        background-color: var(--primary);
+        color: white !important;
+        box-shadow: 0 0 12px var(--primary-glow);
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/automl.js') }}"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // Initialize dynamic Plotly charts from backend properties
+        const fiJson = `{{ fi_plot_json|safe }}`;
+        renderPlotlyChart('feat-importance-chart', fiJson);
+
+        {% if model.task_type == 'classification' %}
+            const cmJson = `{{ cm_plot_json|safe }}`;
+            renderPlotlyChart('confusion-matrix-chart', cmJson);
+
+            const rocJson = `{{ roc_plot_json|safe }}`;
+            renderPlotlyChart('roc-curve-chart', rocJson);
+
+            const prJson = `{{ pr_plot_json|safe }}`;
+            renderPlotlyChart('pr-curve-chart', prJson);
+        {% else %}
+            const resJson = `{{ res_plot_json|safe }}`;
+            renderPlotlyChart('residual-chart', resJson);
+
+            const actJson = `{{ act_plot_json|safe }}`;
+            renderPlotlyChart('pred-vs-actual-chart', actJson);
+        {% endif %}
+
+        // Initialize form controllers
+        initPredictControllers();
+    });
+</script>
+{% endblock %}

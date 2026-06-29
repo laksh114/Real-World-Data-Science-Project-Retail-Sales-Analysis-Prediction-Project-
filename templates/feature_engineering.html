@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block title %}Feature Engineering – {{ dataset.original_name }} – InsightAI{% endblock %}
+
+{% block content %}
+<div class="dashboard-wrapper">
+    <!-- Sidebar Navigation -->
+    <div class="dashboard-sidebar">
+        <div class="sidebar-brand">
+            <i class="fas fa-brain me-2"></i>
+            <span>InsightAI Workspace</span>
+        </div>
+        <ul class="sidebar-menu">
+            <li class="sidebar-item">
+                <a href="{{ url_for('dashboard_detail', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-tachometer-alt"></i>
+                    <span>Overview Cockpit</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('cleaning_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-broom"></i>
+                    <span>Data Cleaning</span>
+                </a>
+            </li>
+            <li class="sidebar-item active">
+                <a href="{{ url_for('feature_engineering_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-tools"></i>
+                    <span>Feature Engineering</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('charts_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-chart-pie"></i>
+                    <span>Visualizations</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('automl_config_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-robot"></i>
+                    <span>AutoML Training</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('clustering_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-project-diagram"></i>
+                    <span>Clustering</span>
+                </a>
+            </li>
+            <li class="sidebar-item">
+                <a href="{{ url_for('reports_page', dataset_id=dataset.id) }}" class="sidebar-link">
+                    <i class="fas fa-file-invoice"></i>
+                    <span>Insights & Reports</span>
+                </a>
+            </li>
+        </ul>
+        <div class="sidebar-footer">
+            <a href="{{ url_for('upload_page') }}" class="btn btn-sm btn-premium w-100"><i class="fas fa-exchange-alt me-1"></i> Switch Dataset</a>
+        </div>
+    </div>
+
+    <!-- Main Dashboard Content Panel -->
+    <div class="dashboard-content">
+        <!-- Title Header -->
+        <div class="mb-4">
+            <h1 class="text-white fw-bold mb-1"><i class="fas fa-tools text-info me-2"></i> Manual Feature Engineering</h1>
+            <p class="text-secondary">Transform variables, scale numerical inputs, perform PCA decompositions, and select top features.</p>
+        </div>
+
+        <div class="row g-4">
+            <!-- Left Panel: Engineering Operations Form -->
+            <div class="col-md-5">
+                <div class="glass-card mb-4">
+                    <h5 class="text-white fw-bold mb-3"><i class="fas fa-cogs text-info me-2"></i> Select Transformation</h5>
+                    <form action="{{ url_for('feature_engineering_apply', dataset_id=dataset.id) }}" method="POST" id="engineering-form">
+                        
+                        <!-- 1. Select Operation -->
+                        <div class="mb-3">
+                            <label class="text-secondary small mb-1">Transformation Method</label>
+                            <select class="form-select glass-input text-white w-100" id="op-selector" name="operation" required style="background-color: var(--bg-primary);">
+                                <option value="label_encode">Label Encoding (Categorical to Integers)</option>
+                                <option value="one_hot">One-Hot Encoding (Categorical to Dummies)</option>
+                                <option value="standard_scale">Standard Scaling (Mean=0, Std=1)</option>
+                                <option value="min_max_scale">Min-Max Scaling (Scale 0 to 1)</option>
+                                <option value="pca">Principal Component Analysis (PCA)</option>
+                                <option value="select_k_best">Feature Selection (SelectKBest ANOVA)</option>
+                            </select>
+                        </div>
+
+                        <!-- 2. Target Columns Selector -->
+                        <div class="mb-3" id="columns-group">
+                            <label class="text-secondary small mb-2 d-block">Select Columns to Transform</label>
+                            <div class="bg-dark p-3 rounded border border-secondary" style="max-height: 200px; overflow-y: auto;">
+                                {% for col in columns_info %}
+                                <div class="form-check mb-1">
+                                    <input class="form-check-input" type="checkbox" name="columns" value="{{ col.name }}" id="chk-{{ col.name }}">
+                                    <label class="form-check-label text-white small" for="chk-{{ col.name }}">
+                                        {{ col.name }} <span class="text-secondary">({{ col.type }})</span>
+                                    </label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <!-- 3. Dynamic PCA/SelectKBest Parameter Configs -->
+                        <div class="mb-3 d-none" id="pca-params">
+                            <label class="text-secondary small mb-1">Number of Components</label>
+                            <input type="number" class="form-control glass-input text-white" name="pca_components" value="2" min="1" max="{{ columns_info|length }}">
+                        </div>
+
+                        <div class="mb-3 d-none" id="kbest-params">
+                            <div class="mb-2">
+                                <label class="text-secondary small mb-1">Target Column (y)</label>
+                                <select class="form-select glass-input text-white w-100" name="kbest_target" style="background-color: var(--bg-primary);">
+                                    {% for col in columns_info %}
+                                    <option value="{{ col.name }}">{{ col.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-secondary small mb-1">Number of Features to Keep (K)</label>
+                                <input type="number" class="form-control glass-input text-white" name="kbest_k" value="2" min="1" max="{{ columns_info|length }}">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-premium w-100 py-2.5 mt-2">
+                            <i class="fas fa-magic me-1"></i> Apply Engineering Step
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Right Panel: Data Schema Preview -->
+            <div class="col-md-7">
+                <div class="glass-card mb-4 h-100">
+                    <h5 class="text-white fw-bold mb-3"><i class="fas fa-list text-info me-2"></i> Current Data Columns Schema</h5>
+                    <div class="table-responsive" style="max-height: 450px; overflow-y: auto;">
+                        <table class="table table-dark table-hover border-secondary" style="font-size: 0.85rem;">
+                            <thead>
+                                <tr class="text-info">
+                                    <th>Column Name</th>
+                                    <th>Type</th>
+                                    <th>Missing</th>
+                                    <th>Distinct</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for col in columns_info %}
+                                <tr>
+                                    <td class="fw-bold text-white">{{ col.name }}</td>
+                                    <td>
+                                        <span class="badge {% if col.type == 'numeric' %}bg-primary{% elif col.type == 'categorical' %}bg-success{% else %}bg-secondary{% endif %}">
+                                            {{ col.type }}
+                                        </span>
+                                    </td>
+                                    <td>{{ col.null_count }} ({{ col.null_percentage }}%)</td>
+                                    <td>{{ col.unique_count }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const selector = document.getElementById('op-selector');
+        const pcaParams = document.getElementById('pca-params');
+        const kbestParams = document.getElementById('kbest-params');
+        
+        selector.addEventListener('change', (e) => {
+            const val = e.target.value;
+            pcaParams.classList.add('d-none');
+            kbestParams.classList.add('d-none');
+            
+            if (val === 'pca') {
+                pcaParams.classList.remove('d-none');
+            } else if (val === 'select_k_best') {
+                kbestParams.classList.remove('d-none');
+            }
+        });
+    });
+</script>
+{% endblock %}

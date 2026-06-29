@@ -643,3 +643,200 @@ def generate_pptx_report(df, filename, stats, insights, output_path):
         run.font.color.rgb = colors.HexColor(f"#{c_indigo}").rgb
         
     prs.save(output_path)
+
+def generate_ml_pdf_report(model_name, algorithm, task_type, target_column, features, metrics, importances, created_at, output_path):
+    """
+    Generates a PDF report for a trained Machine Learning model.
+    """
+    doc = SimpleDocTemplate(
+        output_path,
+        pagesize=letter,
+        leftMargin=54,
+        rightMargin=54,
+        topMargin=72,
+        bottomMargin=72
+    )
+    
+    styles = getSampleStyleSheet()
+    primary_color = colors.HexColor("#2563EB") # Sleek Blue
+    secondary_color = colors.HexColor("#06B6D4") # Ocean Teal
+    text_dark = colors.HexColor("#0F172A")
+    text_muted = colors.HexColor("#475569")
+    bg_light = colors.HexColor("#F8FAFC")
+    
+    title_style = ParagraphStyle(
+        'CoverTitle', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=26, leading=32, textColor=primary_color, spaceAfter=12
+    )
+    subtitle_style = ParagraphStyle(
+        'CoverSubtitle', parent=styles['Normal'], fontName='Helvetica', fontSize=16, leading=20, textColor=secondary_color, spaceAfter=40
+    )
+    body_style = ParagraphStyle(
+        'BodyDark', parent=styles['Normal'], fontName='Helvetica', fontSize=10, leading=14, textColor=text_dark, spaceAfter=10
+    )
+    h1_style = ParagraphStyle(
+        'SectionH1', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=16, leading=20, textColor=primary_color, spaceBefore=18, spaceAfter=10, keepWithNext=True
+    )
+    h2_style = ParagraphStyle(
+        'SectionH2', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=12, leading=15, textColor=text_dark, spaceBefore=12, spaceAfter=6, keepWithNext=True
+    )
+    
+    story = []
+    
+    # Title Page
+    story.append(Spacer(1, 40))
+    story.append(Paragraph("InsightAI Platform", ParagraphStyle('Brand', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=12, textColor=secondary_color, spaceAfter=8)))
+    story.append(Paragraph("MACHINE LEARNING MODEL REPORT", title_style))
+    story.append(Paragraph(f"Model: {model_name}", subtitle_style))
+    story.append(Spacer(1, 40))
+    
+    # Overview
+    story.append(Paragraph("Model Specification", h1_style))
+    spec_data = [
+        [Paragraph("<b>Algorithm:</b>", body_style), Paragraph(algorithm, body_style)],
+        [Paragraph("<b>Task Type:</b>", body_style), Paragraph(task_type.title(), body_style)],
+        [Paragraph("<b>Target Column:</b>", body_style), Paragraph(target_column, body_style)],
+        [Paragraph("<b>Created At:</b>", body_style), Paragraph(str(created_at), body_style)],
+        [Paragraph("<b>Features Used:</b>", body_style), Paragraph(", ".join(features), body_style)]
+    ]
+    t_spec = Table(spec_data, colWidths=[150, 350])
+    t_spec.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), bg_light),
+        ('GRID', (0,0), (-1,-1), 0.5, colors.HexColor("#CBD5E1")),
+        ('PADDING', (0,0), (-1,-1), 8),
+    ]))
+    story.append(t_spec)
+    story.append(Spacer(1, 20))
+    
+    # Model Performance Metrics
+    story.append(Paragraph("Model Performance Metrics", h1_style))
+    metric_rows = []
+    for k, v in metrics.items():
+        if k in ['confusion_matrix', 'classes', 'residuals', 'predictions', 'actuals']:
+            continue
+        metric_rows.append([Paragraph(f"<b>{k.upper()}</b>", body_style), Paragraph(f"{v:.5f}" if isinstance(v, float) else str(v), body_style)])
+        
+    t_metric = Table(metric_rows, colWidths=[200, 300])
+    t_metric.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,-1), bg_light),
+        ('GRID', (0,0), (-1,-1), 0.5, colors.HexColor("#CBD5E1")),
+        ('PADDING', (0,0), (-1,-1), 6),
+    ]))
+    story.append(t_metric)
+    story.append(Spacer(1, 20))
+    
+    # Feature Importances Table
+    if importances:
+        story.append(Paragraph("Feature Importances", h1_style))
+        story.append(Paragraph("The table below lists the top features ranked by their predictive contribution to the model.", body_style))
+        fi_rows = [[Paragraph("<b>Feature</b>", body_style), Paragraph("<b>Relative Importance</b>", body_style)]]
+        for item in importances[:10]: # Top 10
+            fi_rows.append([Paragraph(item['feature'], body_style), Paragraph(f"{item['importance']:.5f}", body_style)])
+            
+        t_fi = Table(fi_rows, colWidths=[250, 250])
+        t_fi.setStyle(TableStyle([
+            ('BACKGROUND', (0,0), (1,0), colors.HexColor("#E2E8F0")),
+            ('GRID', (0,0), (-1,-1), 0.5, colors.HexColor("#CBD5E1")),
+            ('PADDING', (0,0), (-1,-1), 6),
+        ]))
+        story.append(t_fi)
+        
+    doc.build(story, canvasmaker=NumberedCanvas)
+
+def generate_ml_excel_report(model_name, algorithm, task_type, target_column, features, metrics, importances, output_path):
+    """
+    Generates an Excel workbook for the Machine Learning model.
+    """
+    wb = Workbook()
+    
+    # Sheet 1: Model Metadata
+    ws_meta = wb.active
+    ws_meta.title = "Model Overview"
+    ws_meta.views.sheetView[0].showGridLines = True
+    
+    # Title
+    ws_meta.merge_cells("A1:D1")
+    ws_meta["A1"] = "Model Summary Report"
+    ws_meta["A1"].font = Font(name="Segoe UI", size=16, bold=True, color="2563EB")
+    ws_meta["A1"].alignment = Alignment(horizontal="center")
+    
+    # Headers styling
+    header_fill = PatternFill(start_color="F1F5F9", end_color="F1F5F9", fill_type="solid")
+    border_thin = Border(
+        left=Side(style='thin', color='CBD5E1'),
+        right=Side(style='thin', color='CBD5E1'),
+        top=Side(style='thin', color='CBD5E1'),
+        bottom=Side(style='thin', color='CBD5E1')
+    )
+    font_bold = Font(name="Segoe UI", size=11, bold=True)
+    font_regular = Font(name="Segoe UI", size=11)
+    
+    # Specs
+    specs = [
+        ("Model Name", model_name),
+        ("Algorithm", algorithm),
+        ("Task Type", task_type.title()),
+        ("Target Column", target_column),
+        ("Features Used Count", len(features))
+    ]
+    
+    ws_meta.append([]) # Empty row
+    ws_meta.append(["Parameter", "Value"])
+    ws_meta.cell(row=3, column=1).font = font_bold
+    ws_meta.cell(row=3, column=2).font = font_bold
+    ws_meta.cell(row=3, column=1).fill = header_fill
+    ws_meta.cell(row=3, column=2).fill = header_fill
+    
+    for param, val in specs:
+        ws_meta.append([param, str(val)])
+        ws_meta.cell(row=ws_meta.max_row, column=1).font = font_bold
+        ws_meta.cell(row=ws_meta.max_row, column=2).font = font_regular
+        ws_meta.cell(row=ws_meta.max_row, column=1).border = border_thin
+        ws_meta.cell(row=ws_meta.max_row, column=2).border = border_thin
+        
+    # Sheet 2: Metrics
+    ws_metrics = wb.create_sheet(title="Performance Metrics")
+    ws_metrics.views.sheetView[0].showGridLines = True
+    ws_metrics.append(["Metric Name", "Value"])
+    ws_metrics.cell(row=1, column=1).font = font_bold
+    ws_metrics.cell(row=1, column=2).font = font_bold
+    ws_metrics.cell(row=1, column=1).fill = header_fill
+    ws_metrics.cell(row=1, column=2).fill = header_fill
+    ws_metrics.cell(row=1, column=1).border = border_thin
+    ws_metrics.cell(row=1, column=2).border = border_thin
+    
+    for k, v in metrics.items():
+        if k in ['confusion_matrix', 'classes', 'residuals', 'predictions', 'actuals']:
+            continue
+        ws_metrics.append([k.upper(), v])
+        ws_metrics.cell(row=ws_metrics.max_row, column=1).font = font_regular
+        ws_metrics.cell(row=ws_metrics.max_row, column=2).font = font_regular
+        ws_metrics.cell(row=ws_metrics.max_row, column=1).border = border_thin
+        ws_metrics.cell(row=ws_metrics.max_row, column=2).border = border_thin
+        
+    # Sheet 3: Feature Importances
+    if importances:
+        ws_fi = wb.create_sheet(title="Feature Importances")
+        ws_fi.views.sheetView[0].showGridLines = True
+        ws_fi.append(["Feature", "Importance Score"])
+        ws_fi.cell(row=1, column=1).font = font_bold
+        ws_fi.cell(row=1, column=2).font = font_bold
+        ws_fi.cell(row=1, column=1).fill = header_fill
+        ws_fi.cell(row=1, column=2).fill = header_fill
+        ws_fi.cell(row=1, column=1).border = border_thin
+        ws_fi.cell(row=1, column=2).border = border_thin
+        
+        for item in importances:
+            ws_fi.append([item['feature'], item['importance']])
+            ws_fi.cell(row=ws_fi.max_row, column=1).font = font_regular
+            ws_fi.cell(row=ws_fi.max_row, column=2).font = font_regular
+            ws_fi.cell(row=ws_fi.max_row, column=1).border = border_thin
+            ws_fi.cell(row=ws_fi.max_row, column=2).border = border_thin
+            
+    # Auto-fit columns
+    for sheet in wb.worksheets:
+        for col in sheet.columns:
+            max_len = max(len(str(cell.value or '')) for cell in col)
+            col_letter = col[0].column_letter
+            sheet.column_dimensions[col_letter].width = max(max_len + 3, 12)
+            
+    wb.save(output_path)
