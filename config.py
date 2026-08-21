@@ -3,20 +3,22 @@ import os
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY') or 'insightx_secret_key_12345'
     BASE_DIR = os.path.abspath(os.path.dirname(__file__))
-    SQLALCHEMY_DATABASE_URI = 'sqlite:///' + os.path.join(BASE_DIR, 'insightx.db')
+    
+    # Check if running on Vercel environment
+    IS_VERCEL = os.environ.get('VERCEL') == '1' or os.environ.get('VERCEL_ENV') is not None
+    
+    # Database configuration
+    if os.environ.get('DATABASE_URL'):
+        SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL').replace('postgres://', 'postgresql://')
+    elif IS_VERCEL:
+        SQLALCHEMY_DATABASE_URI = 'sqlite:///' + os.path.join('/tmp', 'insightx.db')
+    else:
+        SQLALCHEMY_DATABASE_URI = 'sqlite:///' + os.path.join(BASE_DIR, 'insightx.db')
+        
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     
-    UPLOAD_FOLDER = os.path.join(BASE_DIR, 'uploads')
-    REPORTS_FOLDER = os.path.join(BASE_DIR, 'reports')
-    EXPORTS_FOLDER = os.path.join(BASE_DIR, 'exports')
-    DATASET_FOLDER = os.path.join(BASE_DIR, 'dataset')
-    
-    # Max file size: 16 MB
-    MAX_CONTENT_LENGTH = 16 * 1024 * 1024
-    
-    # Allowed extensions
-    ALLOWED_EXTENSIONS = {'csv', 'xlsx', 'xls'}
-
-# Ensure folders exist
-for folder in [Config.UPLOAD_FOLDER, Config.REPORTS_FOLDER, Config.EXPORTS_FOLDER, Config.DATASET_FOLDER]:
-    os.makedirs(folder, exist_ok=True)
+    # Dynamic folder paths (use /tmp for Vercel serverless execution)
+    STORAGE_BASE = '/tmp' if IS_VERCEL else BASE_DIR
+    UPLOAD_FOLDER = os.path.join(STORAGE_BASE, 'uploads')
+    REPORTS_FOLDER = os.path.join(STORAGE_BASE, 'reports')
+    EXPORTS_FOLDER = os.path.join(STORAGE_BASE, 'exports')
